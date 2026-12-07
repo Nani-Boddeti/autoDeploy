@@ -338,6 +338,9 @@ func watchPeerDisconnect(ctx context.Context, fd int, cancel context.CancelFunc,
 		}
 		fds := []unix.PollFd{{Fd: int32(fd), Events: unix.POLLHUP | unix.POLLERR | unix.POLLRDHUP}}
 		if _, err := unix.Poll(fds, 100); err != nil {
+			if err == unix.EINTR {
+				continue // signal-interrupted poll (e.g. Go preemption), not a disconnect
+			}
 			cancel()
 			return
 		}
