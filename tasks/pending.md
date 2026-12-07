@@ -59,10 +59,13 @@ Can prove on the acer:
       old containers autodeploy-rt-37/-39/-41 (owner decides later).
 - [x] 24-E PROVEN on the acer against real GitHub: "Create GitHub App" → app_id 5950438 created, control plane exit 75,
       systemd restart, App loaded from the database (manifest permission keys + real conversion response OK).
-- [ ] RESUME HERE: App installation. The owner installed from GitHub's side → callback without state → 400 (by design).
+- [x] App installed via the /github button and repository bound (environment demo-prod), 2026-12-07. Earlier note: The owner installed from GitHub's side → callback without state → 400 (by design).
       Next: GitHub Settings → Applications → Installed GitHub Apps → Configure → Uninstall; then /github "Install
       GitHub App" (tunnel up) → only select repositories → Install → confirm on the callback → repo in the dropdown.
-- [ ] Then: bind repo → project/environment, manual Deploy (no webhooks on LAN), build secret mounts, blue/green, rollback.
+- [x] First deploy PROVEN on the acer 2026-12-07 11:54 (attempt 1, demo-prod, nginx static repo, App created and installed
+      via the browser): build, health gate, authorized route revision 1, switched; https://demo.autodeploy.test 200, TLS valid.
+      Order that works: bind → Deploy head (stays queued) → Route → Config (saving it starts the job).
+- [ ] RESUME HERE: second deploy (blue/green switch + predecessor stopped), rollback, then build secret mounts.
 - Mac access for the acer UI: /etc/hosts `127.0.0.1 autodeploy.autodeploy.test` (done), round9 CA trusted in the System
   keychain (done), tunnel each session:
   `sudo ssh -i /Users/nani/.ssh/autodeploy_laptop -o IdentitiesOnly=yes -o UserKnownHostsFile=/Users/nani/.ssh/known_hosts -N -L 443:127.0.0.1:443 nani@192.168.1.24`
@@ -102,10 +105,21 @@ the public origin, two-host agent (public mode only, step 11), 24h retention on 
       installation via the App JWT, then reconcile repositories).
 - [ ] "Refresh GitHub repositories" only refreshes an already-recorded installation; it cannot adopt one installed from
       GitHub's side. Decide whether to support adoption (verify installation belongs to the App owner).
+- [ ] Environments page links Config/Route for a bound environment that has no job yet; both answer a bare 400
+      (`environmentOwnedBy` needs an `agent_jobs` row). Seen on the acer 2026-12-07. Fix: hide the links or show the
+      "deploy once first" page; longer term, let a binding count as ownership (security review needed).
+- [ ] Login gives no message on a refused sign-in, and `admin reset-password` prints one generic failure for unknown user,
+      short password and mismatch. Confusing in practice (2026-12-07); the login part is by design (ADR 0006).
+- [ ] **Checkout exit 125 (acer attempt 2, 2026-12-07)**: `watchPeerDisconnect` in checkout-exec treated an EINTR from
+      poll as a client disconnect and cancelled a healthy git step. Fixed on the mac with a test that failed before the fix
+      (`peer_watch_linux_test.go`); committed 2026-12-07, NOT on the acer yet. Same exit code as old attempts 24 and 28
+      (no diagnostic line then, so same cause is likely, not proven).
+- [ ] Decide: a helper-side cancel (exit 125) is reported as "Configuration problem" (permanent, no auto retry); it should
+      probably be transient.
 
 ## 4. Cleanup (owner decision; RULE-01: confirm twice before any delete)
 
-- [ ] `internal/web/flow_pages_test.go.x` — untracked stray (option: `.gitignore` entry instead of delete)
+- [x] `internal/web/flow_pages_test.go.x` — untracked stray, deleted 2026-12-07 (owner confirmed twice)
 - [ ] Stopped old demo containers on the acer: autodeploy-rt-37, -39, -41
 - [ ] Test databases in container `ad-e1-pg` (fresh2–6, m1, m2, ad_e3, ad_e3b, ad_final, autodeploy_test) and
       the container itself
