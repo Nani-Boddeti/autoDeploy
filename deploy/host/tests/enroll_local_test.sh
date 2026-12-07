@@ -191,7 +191,7 @@ ck "env file untouched" '! grep -q "^AUTODEPLOY_AGENT_SERVER_ID=server" /etc/aut
 
 echo "== no administrator yet"
 reset; run noadmin
-ck "nonzero exit" '((RUNRC != 0))'
+ck "exit 20 passed through (install.sh maps it to exit 4)" '((RUNRC == 20))'
 ck "message names /setup and --wait" 'grep -q "no administrator exists yet" /tmp/out.txt && grep -q -- "--wait" /tmp/out.txt'
 ck "temp dir removed" '((`tmpdirs` == 0))'
 
@@ -225,11 +225,11 @@ ck "a file present in already-enrolled mode is refused, not consumed" '((RUNRC !
 
 echo "== M2: distinct guidance"
 reset; run reenroll
-ck "needs-reenroll: Servers > Re-enroll guidance" '((RUNRC != 0)) && grep -q "Re-enroll" /tmp/out.txt'
+ck "needs-reenroll: exit 21 + Servers > Re-enroll guidance" '((RUNRC == 21)) && grep -q "Re-enroll" /tmp/out.txt'
 reset; printf 'AUTODEPLOY_AGENT_SERVER_ID=server_gone_7\n' >/etc/autodeploy/agent-local.env; run gone
-ck "revoked/removed recorded id: tells to clear AUTODEPLOY_AGENT_SERVER_ID and re-run" '((RUNRC != 0)) && grep -q "revoked or removed" /tmp/out.txt && grep -q "AUTODEPLOY_AGENT_SERVER_ID" /tmp/out.txt && grep -q "agent-local.env" /tmp/out.txt'
+ck "revoked/removed recorded id: tells to clear AUTODEPLOY_AGENT_SERVER_ID and re-run" '((RUNRC == 22)) && grep -q "revoked or removed" /tmp/out.txt && grep -q "AUTODEPLOY_AGENT_SERVER_ID" /tmp/out.txt && grep -q "agent-local.env" /tmp/out.txt'
 reset; run disabled
-ck "disabled administrator: clear message" '((RUNRC != 0)) && grep -qi "disabled" /tmp/out.txt'
+ck "disabled administrator: clear message" '((RUNRC == 23)) && grep -qi "disabled" /tmp/out.txt'
 
 echo "== M3: concurrent runs"
 reset; (flock /run/autodeploy-enroll-local.lock /bin/sleep 15 &); /bin/sleep 1

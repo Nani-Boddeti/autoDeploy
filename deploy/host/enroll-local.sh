@@ -10,6 +10,9 @@
 #                    giving up (default 0: refuse immediately with a clear message).
 #   --name NAME      display name of this server in the control plane (default: short hostname).
 #
+# Exit codes: 0 enrolled (or already enrolled); 20 no administrator yet (browser setup not finished);
+#   21 needs Re-enroll in the UI; 22 recorded server id revoked/removed; 23 administrator disabled; 1 other.
+#
 # What it does:
 #   1. no-op success if /var/lib/autodeploy/agent/credential already exists (already enrolled);
 #   2. preflight: units and binaries installed, control plane answers /readyz;
@@ -50,6 +53,8 @@ readonly TOKEN_TTL_MIN=15 # server.EnrollmentTTLSeconds (900s)
 
 log() { printf '==> %s\n' "$*"; }
 die() { printf 'enroll-local: error: %s\n' "$*" >&2; exit 1; }
+# die_code N MSG: like die, but keeps a dedicated exit code (20-23) so callers such as install.sh can act on it.
+die_code() { local code="$1"; shift; printf 'enroll-local: error: %s\n' "$*" >&2; exit "$code"; }
 # Parsed, never sourced: key=value files written by install-app.sh.
 cfg() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -n1 || true; }
 # strict_cfg fails closed: a missing file is empty, an unreadable one is an error (never masked).
@@ -135,13 +140,13 @@ log "checking for the first administrator (waits if --wait is given)"
 rc=0
 "${wait_cli[@]}" || rc=$?
 # Dedicated CLI codes 20-23 and 30 sit outside the Go runtime (2 = panic) and shell (126-165) ranges;
-# any other nonzero code is a generic failure.
+# 20-23 are passed through as this script's exit code; any other nonzero code is a generic failure (1).
 cli_failure() { # rc: map the CLI's exit codes to operator guidance
   case "$1" in
-    20) die "no administrator exists yet. Create one first (browser /setup with the code from 'autodeploy-run admin setup-token', or 'autodeploy-run admin bootstrap --username administrator'), then re-run, or pass --wait DURATION" ;;
-    21) die "this server was enrolled before but has no active credential in the control plane. Use Servers > Re-enroll in the UI, then enroll with the one-time token as in the manual steps" ;;
-    22) die "the server id recorded in $LOCAL_ENV is revoked or removed in the control plane. Clear AUTODEPLOY_AGENT_SERVER_ID in $LOCAL_ENV (leave it empty) and re-run" ;;
-    23) die "the administrator account is disabled; re-enable it or reset its password, then re-run" ;;
+    20) die_code 20 "no administrator exists yet. Create one first (browser /setup with the code from 'autodeploy-run admin setup-token', or 'autodeploy-run admin bootstrap --username administrator'), then re-run, or pass --wait DURATION" ;;
+    21) die_code 21 "this server was enrolled before but has no active credential in the control plane. Use Servers > Re-enroll in the UI, then enroll with the one-time token as in the manual steps" ;;
+    22) die_code 22 "the server id recorded in $LOCAL_ENV is revoked or removed in the control plane. Clear AUTODEPLOY_AGENT_SERVER_ID in $LOCAL_ENV (leave it empty) and re-run" ;;
+    23) die_code 23 "the administrator account is disabled; re-enable it or reset its password, then re-run" ;;
     *) die "registering this server failed (exit $1); nothing was enrolled. Re-run to retry" ;;
   esac
 }
